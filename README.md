@@ -22,3 +22,9 @@
 - `manifest.json` / `icons/` — ホーム画面アイコンとPWA設定
 - `sw.js` — Service Worker（オフライン起動用キャッシュ）
 - データ保存キー：`localStorage["sleepTracker.v1"]`
+
+## 更新するとき
+
+`index.html` / `styles.css` / `app.js` などを更新したら、`sw.js` の `CACHE` 名
+（`sleep-tracker-v2` → `v3` …）を上げてから push してください。端末に残った古い
+キャッシュが置き換わります（GitHub Pages は main ブランチへの push で自動反映、反映まで1分ほど）。
