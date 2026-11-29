@@ -13,6 +13,7 @@
   let monthKey = null; // 月別表示で選んでいる月（'YYYY-MM'）
   let historyLimit = HISTORY_PAGE;
   let tipPressed = false;
+  let calSelected = null; // カレンダーで押している日（1〜31）
   let editingId = null;
   let toastTimer = null;
   let toastActionFn = null;
@@ -30,6 +31,9 @@
     wakeNowBtn: $('wakeNowBtn'), underLinks: $('underLinks'), fixBedBtn: $('fixBedBtn'),
     cancelSleepBtn: $('cancelSleepBtn'), underSep: $('underSep'), lastHint: $('lastHint'),
     chart: $('chart'), chartCaption: $('chartCaption'), chartTip: $('chartTip'),
+    calendarCard: $('calendarCard'), calendarCaption: $('calendarCaption'),
+    calGrid: $('calGrid'), calDetail: $('calDetail'), calExtremes: $('calExtremes'),
+    weekdayList: $('weekdayList'), weekdayCaption: $('weekdayCaption'),
     historyList: $('historyList'), addBtn: $('addBtn'),
     historyCaption: $('historyCaption'), historyMore: $('historyMore'),
     monthNav: $('monthNav'), monthSelect: $('monthSelect'),
@@ -462,6 +466,224 @@
       });
     }
     buildChart(bars, '直近30日 · ' + list.length + '件', true);
+  }
+
+  /* ---------------- render: calendar（月別） ---------------- */
+  function dateTag(r) {
+    const w = new Date(r.wake);
+    return (w.getMonth() + 1) + '/' + w.getDate() + '(' + WEEKDAYS[w.getDay()] + ')';
+  }
+
+  // 18:00起点の分数（23:30=330, 03:01=541）で日跨ぎを補正して「一番遅い就寝」を判定
+  function bedMinutesFromEvening(d) {
+    return ((d.getHours() * 60 + d.getMinutes()) - 18 * 60 + 1440) % 1440;
+  }
+
+  // 04:00起点の分数（06:15=135, 08:30=270）で「一番早い起床」を判定
+  function wakeMinutesFromDawn(d) {
+    return ((d.getHours() * 60 + d.getMinutes()) - 4 * 60 + 1440) % 1440;
+  }
+
+  function calExtremeRow(label, value, r) {
+    const row = document.createElement('div');
+    row.className = 'cal-extreme';
+    const k = document.createElement('span');
+    k.className = 'k';
+    k.textContent = label;
+    const v = document.createElement('span');
+    v.className = 'v';
+    v.textContent = value;
+    const d = document.createElement('span');
+    d.className = 'd';
+    d.textContent = dateTag(r);
+    v.appendChild(d);
+    row.appendChild(k);
+    row.appendChild(v);
+    return row;
+  }
+
+  function renderCalendar() {
+    el.calendarCard.hidden = range !== 'month';
+    if (range !== 'month') return;
+
+    const list = recordsIn('month');
+    el.calendarCaption.textContent = monthLabel(monthKey);
+
+    const p = parseMonthKey(monthKey);
+    const days = new Date(p.y, p.m, 0).getDate();
+    const firstWd = new Date(p.y, p.m - 1, 1).getDay();
+    const todayStr = ymd(new Date());
+    const byDay = {};
+    list.forEach((r) => { byDay[new Date(r.wake).getDate()] = r; });
+
+    el.calGrid.innerHTML = '';
+    for (let i = 0; i < firstWd; i++) {
+      const blank = document.createElement('div');
+      blank.className = 'cal-cell blank';
+      el.calGrid.appendChild(blank);
+    }
+
+    for (let d = 1; d <= days; d++) {
+      const r = byDay[d];
+      const cell = document.createElement(r ? 'button' : 'div');
+      cell.className = 'cal-cell';
+
+      const dayEl = document.createElement('span');
+      dayEl.className = 'cal-day';
+      dayEl.textContent = String(d);
+      cell.appendChild(dayEl);
+
+      if (r) {
+        const bed = new Date(r.bed), wake = new Date(r.wake);
+        const dur = wake - bed;
+        const parts = durParts(dur);
+        cell.classList.add('has');
+        if (dur < 6 * 3600000) cell.classList.add('low');
+        else if (dur >= 8 * 3600000) cell.classList.add('high');
+        if (ymd(wake) === todayStr) cell.classList.add('today-cell');
+        if (calSelected === d) cell.classList.add('selected');
+
+        const durEl = document.createElement('span');
+        durEl.className = 'cal-dur';
+        durEl.textContent = parts[0] + 'h' + pad(parts[1]);
+        cell.appendChild(durEl);
+
+        cell.type = 'button';
+        cell.setAttribute('aria-label',
+          dateTag(r) + ' ' + hhmm(bed) + ' → ' + hhmm(wake) + ' ' + fmtDur(dur));
+        cell.addEventListener('click', function () {
+          calSelected = calSelected === d ? null : d;
+          renderCalendar();
+        });
+      }
+      el.calGrid.appendChild(cell);
+    }
+
+    // 押した日の詳細（就寝・起床・睡眠時間＋編集）
+    const sel = calSelected ? byDay[calSelected] : null;
+    el.calDetail.innerHTML = '';
+    if (sel) {
+      const bed = new Date(sel.bed), wake = new Date(sel.wake);
+      const text = document.createElement('div');
+      text.className = 'cal-detail-text';
+      const date = document.createElement('div');
+      date.className = 'cal-detail-date';
+      date.textContent = dateTag(sel);
+      const line = document.createElement('div');
+      line.className = 'cal-detail-line';
+      line.textContent = hhmm(bed) + ' → ' + hhmm(wake) + ' · ';
+      const durB = document.createElement('b');
+      durB.textContent = fmtDur(wake - bed);
+      line.appendChild(durB);
+      text.appendChild(date);
+      text.appendChild(line);
+
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'mini-btn';
+      edit.textContent = '編集';
+      edit.addEventListener('click', function () { openEdit(sel.id); });
+
+      el.calDetail.appendChild(text);
+      el.calDetail.appendChild(edit);
+      el.calDetail.hidden = false;
+    } else {
+      el.calDetail.hidden = true;
+    }
+
+    // その月の3指標
+    el.calExtremes.innerHTML = '';
+    if (!list.length) {
+      const row = document.createElement('div');
+      row.className = 'empty-row';
+      row.textContent = 'この月の記録はありません。';
+      el.calExtremes.appendChild(row);
+      return;
+    }
+
+    let lastBed = list[0], firstWake = list[0], shortest = list[0];
+    list.forEach((r) => {
+      const bed = new Date(r.bed), wake = new Date(r.wake);
+      if (bedMinutesFromEvening(bed) > bedMinutesFromEvening(new Date(lastBed.bed))) lastBed = r;
+      if (wakeMinutesFromDawn(wake) < wakeMinutesFromDawn(new Date(firstWake.wake))) firstWake = r;
+      if ((wake - bed) < (new Date(shortest.wake) - new Date(shortest.bed))) shortest = r;
+    });
+
+    el.calExtremes.appendChild(calExtremeRow('一番遅い就寝', hhmm(new Date(lastBed.bed)), lastBed));
+    el.calExtremes.appendChild(calExtremeRow('一番早い起床', hhmm(new Date(firstWake.wake)), firstWake));
+    el.calExtremes.appendChild(calExtremeRow('一番短い睡眠', fmtDur(new Date(shortest.wake) - new Date(shortest.bed)), shortest));
+  }
+
+  /* ---------------- render: weekday averages ---------------- */
+  const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // 月〜日
+
+  function renderWeekdays() {
+    const list = recordsIn(range);
+    el.weekdayCaption.textContent = getRange(range).label;
+
+    const groups = {};
+    list.forEach((r) => {
+      const wd = new Date(r.wake).getDay();
+      (groups[wd] = groups[wd] || []).push(r);
+    });
+
+    const avgs = {};
+    let maxAvg = 0;
+    WEEKDAY_ORDER.forEach((wd) => {
+      const g = groups[wd] || [];
+      if (!g.length) return;
+      let total = 0;
+      g.forEach((r) => { total += new Date(r.wake) - new Date(r.bed); });
+      avgs[wd] = total / g.length;
+      if (avgs[wd] > maxAvg) maxAvg = avgs[wd];
+    });
+
+    el.weekdayList.innerHTML = '';
+    WEEKDAY_ORDER.forEach((wd) => {
+      const g = groups[wd] || [];
+      const row = document.createElement('div');
+      row.className = 'wd-row' + (wd === 0 ? ' sun' : (wd === 6 ? ' sat' : ''));
+      if (!g.length) row.classList.add('empty');
+
+      if (g.length && maxAvg > 0) {
+        const track = document.createElement('span');
+        track.className = 'wd-track';
+        track.style.width = Math.max(3, (avgs[wd] / maxAvg) * 100) + '%';
+        row.appendChild(track);
+      }
+
+      const day = document.createElement('span');
+      day.className = 'wd-day';
+      day.textContent = WEEKDAYS[wd];
+
+      const main = document.createElement('span');
+      main.className = 'wd-main';
+      const dur = document.createElement('span');
+      dur.className = 'wd-dur';
+      const times = document.createElement('span');
+      times.className = 'wd-times';
+
+      if (g.length) {
+        const parts = durParts(avgs[wd]);
+        dur.textContent = parts[0] + '時間' + (parts[1] ? parts[1] + '分' : '');
+        times.textContent = fmtMinutes(avgClockMinutes(g.map((r) => new Date(r.bed)))) +
+          ' → ' + fmtMinutes(avgClockMinutes(g.map((r) => new Date(r.wake))));
+      } else {
+        dur.textContent = '—';
+      }
+
+      main.appendChild(dur);
+      main.appendChild(times);
+
+      const count = document.createElement('span');
+      count.className = 'wd-count';
+      count.textContent = g.length ? g.length + '日' : '';
+
+      row.appendChild(day);
+      row.appendChild(main);
+      row.appendChild(count);
+      el.weekdayList.appendChild(row);
+    });
   }
 
   /* ---------------- render: history ---------------- */
@@ -920,6 +1142,7 @@
     if (idx < 0 || next < 0 || next >= months.length) return;
     monthKey = months[next].key;
     historyLimit = HISTORY_PAGE;
+    calSelected = null;
     renderAll();
   }
 
@@ -928,6 +1151,7 @@
   el.monthSelect.addEventListener('change', function () {
     monthKey = el.monthSelect.value;
     historyLimit = HISTORY_PAGE;
+    calSelected = null;
     renderAll();
   });
 
@@ -991,6 +1215,8 @@
     renderMonthNav();
     renderSummary();
     renderChart();
+    renderCalendar();
+    renderWeekdays();
     renderHistory();
     renderAction();
   }

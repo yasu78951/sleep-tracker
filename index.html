@@ -112,6 +112,26 @@
     </div>
   </section>
 
+  <section class="card calendar-card" id="calendarCard" aria-label="月のカレンダー" hidden>
+    <div class="card-head">
+      <h2>カレンダー <span class="muted small" id="calendarCaption"></span></h2>
+    </div>
+    <div class="cal-weekdays" aria-hidden="true">
+      <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-detail" id="calDetail" hidden></div>
+    <div class="cal-extremes" id="calExtremes"></div>
+  </section>
+
+  <section class="card weekday-card" aria-label="曜日別の平均">
+    <div class="card-head">
+      <h2>曜日別の平均</h2>
+      <span class="muted small" id="weekdayCaption"></span>
+    </div>
+    <div class="weekday-list" id="weekdayList"></div>
+  </section>
+
   <section class="history" aria-label="履歴">
     <div class="card-head">
       <h2>履歴 <span class="muted small" id="historyCaption"></span></h2>

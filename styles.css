@@ -601,6 +601,220 @@ body {
 .chart-labels.dense { gap: 2px; }
 .chart-labels.dense span { font-size: 8px; }
 
+/* ---------- calendar（月別） ---------- */
+.calendar-card { margin-bottom: 26px; }
+
+.cal-weekdays,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-weekdays span {
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  padding-bottom: 2px;
+}
+.cal-weekdays span:first-child { color: #c78b8b; }
+.cal-weekdays span:last-child { color: #8ea4d8; }
+
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 1px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+.cal-cell.blank { visibility: hidden; }
+.cal-cell.has {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.055);
+}
+.cal-cell.has:active { background: rgba(255, 255, 255, 0.09); }
+
+.cal-day {
+  font-size: 10.5px;
+  line-height: 1.1;
+  color: #98a1be;
+  font-variant-numeric: tabular-nums;
+}
+.cal-cell.has .cal-day { color: #c3cae0; }
+
+.cal-dur {
+  font-size: 9.5px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #b9c2ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cal-cell.low .cal-dur { color: #ffa985; }
+.cal-cell.high .cal-dur { color: var(--moon); }
+
+.cal-cell.selected {
+  background: rgba(140, 155, 255, 0.16);
+  border-color: rgba(140, 155, 255, 0.55);
+}
+.cal-cell.today-cell .cal-day { color: var(--moon); font-weight: 600; }
+
+/* マスを押したときの詳細 */
+.cal-detail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(140, 155, 255, 0.10);
+  border: 1px solid rgba(140, 155, 255, 0.20);
+}
+.cal-detail-text { flex: 1 1 auto; min-width: 0; }
+.cal-detail-date {
+  font-size: 10.5px;
+  color: #9aa3c0;
+  letter-spacing: 0.03em;
+}
+.cal-detail-line {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: #dfe4ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-detail-line b { font-weight: 600; color: var(--moon); }
+
+.mini-btn {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cdd5ff;
+  background: rgba(140, 155, 255, 0.14);
+  border: 1px solid rgba(140, 155, 255, 0.30);
+  border-radius: 10px;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+.mini-btn:active { background: rgba(140, 155, 255, 0.24); }
+
+/* その月の3指標 */
+.cal-extremes {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.cal-extreme {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 1px;
+}
+.cal-extreme + .cal-extreme { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.cal-extreme .k {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.cal-extreme .v {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e6ebfb;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cal-extreme .d {
+  margin-left: 6px;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #7f89a8;
+}
+.cal-extremes .empty-row { padding: 8px 1px; font-size: 11.5px; color: #626b89; }
+
+/* ---------- weekday averages ---------- */
+.weekday-card { margin-bottom: 26px; }
+.weekday-list { display: flex; flex-direction: column; gap: 3px; }
+
+.wd-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.wd-row + .wd-row { margin-top: 1px; }
+
+.wd-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(140, 155, 255, 0.16), rgba(140, 155, 255, 0.03));
+  pointer-events: none;
+}
+
+.wd-day {
+  position: relative;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b9c1d9;
+  text-align: center;
+}
+.wd-row.sun .wd-day { color: #d79a9a; }
+.wd-row.sat .wd-day { color: #94a9dd; }
+
+.wd-main {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wd-dur {
+  font-size: 13px;
+  font-weight: 600;
+  color: #eef1fb;
+  font-variant-numeric: tabular-nums;
+}
+.wd-times {
+  font-size: 10.5px;
+  color: #8b94b3;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wd-count {
+  position: relative;
+  font-size: 10.5px;
+  color: #7b849f;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wd-row.empty .wd-dur,
+.wd-row.empty .wd-times { color: #4f5773; }
+
 /* ---------- history ---------- */
 .history { margin-bottom: 14px; }
 
