@@ -557,9 +557,15 @@
     const [h, m] = v.split(':').map(Number);
     if (!isFinite(h) || !isFinite(m)) return null;
     const now = new Date();
-    const c = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
-    if (c > now) c.setDate(c.getDate() - 1);
-    return c;
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+    // 直近の就寝記録に近い日付（今日/昨日）を選ぶ。未来は不可
+    const ref = state.session ? Date.parse(state.session.bed) : now.getTime();
+    let best = null;
+    [base, new Date(base.getTime() - 86400000)].forEach((c) => {
+      if (c.getTime() > now.getTime()) return;
+      if (!best || Math.abs(c.getTime() - ref) < Math.abs(best.getTime() - ref)) best = c;
+    });
+    return best;
   }
 
   function updateBedFixNote() {
