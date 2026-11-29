@@ -124,6 +124,14 @@ body {
   margin-bottom: 20px;
 }
 
+/* 極端に狭い画面ではカード内の余白を詰めて数値を大きく保つ */
+@media (max-width: 340px) {
+  .app { padding-left: 12px; padding-right: 12px; }
+  .card { padding: 16px 12px 14px; }
+  .hero-clock { padding: 0 2px; }
+  .range-tab { font-size: 11px; }
+}
+
 .range-tab {
   flex: 1;
   border: 0;
@@ -143,28 +151,24 @@ body {
   box-shadow: inset 0 0 0 1px rgba(140, 155, 255, 0.25);
 }
 
-.hero { display: flex; align-items: stretch; }
+/* 上段：平均睡眠時間＋（平均就寝時刻｜平均起床時刻）を主役に */
+.hero { display: block; }
 
-.hero-item {
-  flex: 1 1 0;
-  min-width: 0;
+.hero-main {
   text-align: center;
-  padding: 2px 2px 0;
-}
-.hero-item + .hero-item {
-  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 2px 0 17px;
 }
 
 .hero-label {
   font-size: 10.5px;
   color: var(--muted);
   letter-spacing: 0.05em;
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 
 .hero-value {
-  font-size: 29px;
-  line-height: 1.15;
+  font-size: clamp(30px, 9.2vw, 38px);
+  line-height: 1.12;
   font-weight: 300;
   letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
@@ -172,22 +176,51 @@ body {
   white-space: nowrap;
 }
 .hero-value .unit {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   color: #b9a98f;
-  margin: 0 1px;
+  margin: 0 2px;
   letter-spacing: 0.02em;
 }
-.hero-value.clock {
-  color: #ffe2b6;
+
+.hero-clocks {
+  display: flex;
+  align-items: stretch;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.hero-clock {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  padding: 0 4px;
+}
+.hero-clock + .hero-clock {
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hero-clock .hero-label { margin-bottom: 7px; }
+
+.hero-clock .hero-value {
+  font-size: clamp(24px, 7.2vw, 30px);
   font-weight: 400;
-  text-shadow: 0 0 28px rgba(255, 200, 130, 0.18);
+}
+
+/* 就寝は夜の青、起床は朝のオレンジで色分け */
+.hero-value.clock.bed {
+  color: #c8d0ff;
+  text-shadow: 0 0 24px rgba(140, 155, 255, 0.16);
+}
+.hero-value.clock.wake {
+  color: #ffe2b6;
+  text-shadow: 0 0 28px rgba(255, 200, 130, 0.20);
 }
 .hero-value .empty {
-  font-size: 20px;
+  font-size: 18px;
   color: #5d6684;
   font-weight: 300;
   letter-spacing: 0.04em;
+  text-shadow: none;
 }
 
 .avg-caption {
@@ -200,7 +233,7 @@ body {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   margin-top: 16px;
   padding-top: 14px;

@@ -39,22 +39,24 @@
     </div>
 
     <div class="hero">
-      <div class="hero-item">
+      <div class="hero-main">
         <div class="hero-label">平均睡眠時間</div>
         <div class="hero-value" id="avgSleep">—</div>
       </div>
-      <div class="hero-item">
-        <div class="hero-label">平均就寝時刻</div>
-        <div class="hero-value clock" id="avgBed">—</div>
+      <div class="hero-clocks">
+        <div class="hero-clock">
+          <div class="hero-label">平均就寝時刻</div>
+          <div class="hero-value clock bed" id="avgBed">—</div>
+        </div>
+        <div class="hero-clock">
+          <div class="hero-label">平均起床時刻</div>
+          <div class="hero-value clock wake" id="avgWake">—</div>
+        </div>
       </div>
     </div>
     <div class="avg-caption" id="avgCaption">直近30日間</div>
 
     <div class="stats">
-      <div class="stat">
-        <span class="stat-value" id="avgWake">—</span>
-        <span class="stat-label">平均起床</span>
-      </div>
       <div class="stat">
         <span class="stat-value" id="daysCount">—</span>
         <span class="stat-label">記録日数</span>

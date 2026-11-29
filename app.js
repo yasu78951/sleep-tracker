@@ -5,7 +5,6 @@
   const KEY = 'sleepTracker.v1';
   const CANCEL_WINDOW_MS = 60 * 60 * 1000; // 60分以内の再タップでキャンセル
   const STALE_MS = 18 * 60 * 60 * 1000;
-  const BASE_MIN = 18 * 60; // 就寝・起床の平均は18:00基準で日跨ぎを補正
   const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
   const state = { version: 1, records: [], session: null };
@@ -169,17 +168,21 @@
       .sort((a, b) => new Date(a.wake) - new Date(b.wake));
   }
 
-  // 18:00を基準に24時間補正した「分」で平均 → 日跨ぎ（23:30と01:30）でも昼にならない
-  function clockOffset(d) {
-    return (d.getHours() * 60 + d.getMinutes() - BASE_MIN + 2880) % 1440;
-  }
-
+  // 時刻（時計）の平均。23:30と01:30が12:30にならないよう、1440分の円環上で平均する。
+  // 起床時刻は早朝5時〜昼14時あたりに集まるが、3時台・15時台が混ざっても自然な値になる
+  // （「04:00基準で+24時間補正」を日跨ぎの境目に依存しない形に一般化したもの）。
   function avgClockMinutes(dates) {
     if (!dates.length) return null;
-    let sum = 0;
-    dates.forEach((d) => { sum += clockOffset(d); });
-    const avg = sum / dates.length;
-    return Math.round((BASE_MIN + avg) % 1440);
+    let sx = 0, sy = 0;
+    dates.forEach((d) => {
+      const a = ((d.getHours() * 60 + d.getMinutes()) / 1440) * Math.PI * 2;
+      sx += Math.cos(a);
+      sy += Math.sin(a);
+    });
+    if (Math.abs(sx) < 1e-9 && Math.abs(sy) < 1e-9) return null;
+    let turn = Math.atan2(sy, sx) / (Math.PI * 2);
+    if (turn < 0) turn += 1;
+    return Math.round(turn * 1440) % 1440;
   }
 
   function fmtMinutes(m) {
@@ -196,7 +199,7 @@
     if (!list.length) {
       el.avgSleep.innerHTML = '<span class="empty">記録なし</span>';
       el.avgBed.innerHTML = '<span class="empty">—</span>';
-      el.avgWake.textContent = '—';
+      el.avgWake.innerHTML = '<span class="empty">—</span>';
       el.daysCount.textContent = '0日';
       el.longest.textContent = '—';
       return;
