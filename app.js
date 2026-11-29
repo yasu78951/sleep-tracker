@@ -12,6 +12,7 @@
   let range = '30d';
   let monthKey = null; // 月別表示で選んでいる月（'YYYY-MM'）
   let historyLimit = HISTORY_PAGE;
+  let tipPressed = false;
   let editingId = null;
   let toastTimer = null;
   let toastActionFn = null;
@@ -28,7 +29,7 @@
     mainBtn: $('mainBtn'), mainIcon: $('mainIcon'), mainTitle: $('mainTitle'), mainSub: $('mainSub'),
     wakeNowBtn: $('wakeNowBtn'), underLinks: $('underLinks'), fixBedBtn: $('fixBedBtn'),
     cancelSleepBtn: $('cancelSleepBtn'), underSep: $('underSep'), lastHint: $('lastHint'),
-    chart: $('chart'), chartCaption: $('chartCaption'),
+    chart: $('chart'), chartCaption: $('chartCaption'), chartTip: $('chartTip'),
     historyList: $('historyList'), addBtn: $('addBtn'),
     historyCaption: $('historyCaption'), historyMore: $('historyMore'),
     monthNav: $('monthNav'), monthSelect: $('monthSelect'),
@@ -291,6 +292,53 @@
     el.chartCaption.textContent = '';
   }
 
+  /* ---------------- chart: 押している間のツールチップ ---------------- */
+  function hideChartTip() {
+    tipPressed = false;
+    if (!el.chartTip) return;
+    el.chartTip.hidden = true;
+    const pressed = el.chart.querySelector('.bar-col.pressed');
+    if (pressed) pressed.classList.remove('pressed');
+  }
+
+  function showChartTip(col) {
+    if (!el.chartTip || !col) return;
+    const lines = (col.dataset.tip || '').split('\n');
+    el.chartTip.innerHTML = '';
+    lines.forEach((line, i) => {
+      if (!line) return;
+      const div = document.createElement('div');
+      div.className = i === 0
+        ? 'tip-date'
+        : (i === lines.length - 1 ? 'tip-dur' : 'tip-times');
+      div.textContent = line;
+      el.chartTip.appendChild(div);
+    });
+
+    const prev = el.chart.querySelector('.bar-col.pressed');
+    if (prev && prev !== col) prev.classList.remove('pressed');
+    col.classList.add('pressed');
+
+    el.chartTip.hidden = false;
+    // 押している列の中央に寄せ、端でははみ出さないようにする
+    const cw = el.chart.clientWidth;
+    const x = col.offsetLeft + col.offsetWidth / 2;
+    const half = el.chartTip.offsetWidth / 2;
+    el.chartTip.style.left = Math.min(Math.max(x, half + 4), cw - half - 4) + 'px';
+  }
+
+  // 指の位置に一番近い記録のある列を返す（細い棒でも押しやすいように）
+  function nearestTipCol(clientX) {
+    const cols = el.chart.querySelectorAll('.bar-col[data-tip]');
+    let best = null, bestD = Infinity;
+    cols.forEach((c) => {
+      const r = c.getBoundingClientRect();
+      const d = Math.abs(r.left + r.width / 2 - clientX);
+      if (d < bestD) { bestD = d; best = c; }
+    });
+    return best;
+  }
+
   // bars: [{ dur, label, title, today, empty }] を並べる
   function buildChart(bars, caption, dense) {
     const filled = bars.filter((b) => !b.empty);
@@ -321,6 +369,11 @@
         bar.style.height = Math.max(3, Math.min(100, (b.dur / scale) * 100)) + '%';
         bar.title = b.title || fmtDur(b.dur);
         col.appendChild(bar);
+        if (b.tip) {
+          col.dataset.tip = b.tip.join('\n');
+          col.setAttribute('role', 'img');
+          col.setAttribute('aria-label', b.tip.join(' '));
+        }
       }
       plot.appendChild(col);
     });
@@ -338,6 +391,7 @@
   }
 
   function renderChart() {
+    hideChartTip();
     el.chart.innerHTML = '';
 
     // 全期間：月ごとの平均を並べる（記録のある月だけ）
@@ -352,7 +406,8 @@
         return {
           dur: dur,
           label: (i === 0 || x.m === 1) ? String(x.y).slice(2) + '/' + x.m : String(x.m),
-          title: x.y + '年' + x.m + '月 平均 ' + fmtDur(dur)
+          title: x.y + '年' + x.m + '月 平均 ' + fmtDur(dur),
+          tip: [x.y + '年' + x.m + '月', '平均 ' + fmtDur(dur)]
         };
       });
       buildChart(bars, '月別の平均 · ' + months.length + 'ヶ月', false);
@@ -374,11 +429,13 @@
         const lbl = (d === 1 || d % 5 === 0 || d === days) ? String(d) : '';
         const r = byDay[d];
         if (!r) { bars.push({ label: lbl, empty: true }); continue; }
-        const dur = new Date(r.wake) - new Date(r.bed);
+        const bed = new Date(r.bed), wake = new Date(r.wake);
+        const dur = wake - bed;
         bars.push({
           dur: dur, label: lbl,
-          today: ymd(new Date(r.wake)) === todayStr,
-          title: d + '日 ' + fmtDur(dur)
+          today: ymd(wake) === todayStr,
+          title: d + '日 ' + fmtDur(dur),
+          tip: [p.m + '/' + d + '(' + WEEKDAYS[wake.getDay()] + ')', hhmm(bed) + ' → ' + hhmm(wake), fmtDur(dur)]
         });
       }
       buildChart(bars, monthLabel(monthKey) + ' · ' + list.length + '日', true);
@@ -396,10 +453,12 @@
       const lbl = (i === 0 || i % 5 === 0) ? String(d.getDate()) : '';
       const r = byDay[key];
       if (!r) { bars.push({ label: lbl, empty: true }); continue; }
-      const dur = new Date(r.wake) - new Date(r.bed);
+      const bed = new Date(r.bed), wake = new Date(r.wake);
+      const dur = wake - bed;
       bars.push({
         dur: dur, label: lbl, today: key === todayStr,
-        title: (d.getMonth() + 1) + '/' + d.getDate() + ' ' + fmtDur(dur)
+        title: (d.getMonth() + 1) + '/' + d.getDate() + ' ' + fmtDur(dur),
+        tip: [(d.getMonth() + 1) + '/' + d.getDate() + '(' + WEEKDAYS[wake.getDay()] + ')', hhmm(bed) + ' → ' + hhmm(wake), fmtDur(dur)]
       });
     }
     buildChart(bars, '直近30日 · ' + list.length + '件', true);
@@ -870,6 +929,27 @@
     monthKey = el.monthSelect.value;
     historyLimit = HISTORY_PAGE;
     renderAll();
+  });
+
+  // グラフの棒：押している間だけツールチップを出す
+  el.chart.addEventListener('pointerdown', function (e) {
+    const col = nearestTipCol(e.clientX);
+    if (!col) return;
+    tipPressed = true;
+    showChartTip(col);
+  });
+  el.chart.addEventListener('pointermove', function (e) {
+    if (!tipPressed) return;
+    const col = nearestTipCol(e.clientX);
+    if (col) showChartTip(col);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave', 'touchend', 'touchcancel'].forEach((ev) => {
+    el.chart.addEventListener(ev, hideChartTip);
+  });
+  document.addEventListener('pointerup', hideChartTip);
+  window.addEventListener('scroll', hideChartTip, { passive: true });
+  el.chart.addEventListener('contextmenu', function (e) {
+    if (nearestTipCol(e.clientX)) e.preventDefault();
   });
 
   el.addBtn.addEventListener('click', () => openEdit(null));
