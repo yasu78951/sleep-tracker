@@ -33,9 +33,17 @@
   <section class="card summary" aria-label="睡眠の統計">
     <div class="range-tabs" role="tablist" aria-label="集計期間">
       <button class="range-tab active" data-range="30d" role="tab" aria-selected="true">直近30日</button>
-      <button class="range-tab" data-range="thisMonth" role="tab" aria-selected="false">今月</button>
-      <button class="range-tab" data-range="lastMonth" role="tab" aria-selected="false">先月</button>
+      <button class="range-tab" data-range="month" role="tab" aria-selected="false">月別</button>
       <button class="range-tab" data-range="all" role="tab" aria-selected="false">全期間</button>
+    </div>
+
+    <div class="month-nav" id="monthNav" hidden>
+      <button class="month-arrow" id="prevMonth" type="button" aria-label="前の月">‹</button>
+      <div class="month-picker">
+        <select id="monthSelect" aria-label="表示する月"></select>
+        <span class="month-caret" aria-hidden="true">▾</span>
+      </div>
+      <button class="month-arrow" id="nextMonth" type="button" aria-label="次の月">›</button>
     </div>
 
     <div class="hero">
@@ -103,10 +111,11 @@
 
   <section class="history" aria-label="履歴">
     <div class="card-head">
-      <h2>履歴</h2>
+      <h2>履歴 <span class="muted small" id="historyCaption"></span></h2>
       <button id="addBtn" class="link-btn">＋ 手入力で追加</button>
     </div>
     <ul id="historyList" class="history-list"></ul>
+    <div id="historyMore"></div>
   </section>
 
   <footer class="foot">データはこの端末の中だけに保存されます</footer>

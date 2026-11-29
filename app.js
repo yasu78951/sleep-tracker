@@ -8,7 +8,10 @@
   const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
   const state = { version: 1, records: [], session: null };
+  const HISTORY_PAGE = 50;
   let range = '30d';
+  let monthKey = null; // 月別表示で選んでいる月（'YYYY-MM'）
+  let historyLimit = HISTORY_PAGE;
   let editingId = null;
   let toastTimer = null;
   let toastActionFn = null;
@@ -27,6 +30,9 @@
     cancelSleepBtn: $('cancelSleepBtn'), underSep: $('underSep'), lastHint: $('lastHint'),
     chart: $('chart'), chartCaption: $('chartCaption'),
     historyList: $('historyList'), addBtn: $('addBtn'),
+    historyCaption: $('historyCaption'), historyMore: $('historyMore'),
+    monthNav: $('monthNav'), monthSelect: $('monthSelect'),
+    prevMonth: $('prevMonth'), nextMonth: $('nextMonth'),
     toast: $('toast'), toastMsg: $('toastMsg'), toastAction: $('toastAction'),
     editBackdrop: $('editBackdrop'), editTitle: $('editTitle'), editDate: $('editDate'),
     editBed: $('editBed'), editWake: $('editWake'), editNote: $('editNote'),
@@ -136,24 +142,80 @@
   }
 
   /* ---------------- ranges & stats ---------------- */
+  function monthKeyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+
+  function parseMonthKey(k) {
+    const p = String(k).split('-');
+    return { y: Number(p[0]), m: Number(p[1]) };
+  }
+
+  function monthLabel(k) {
+    const p = parseMonthKey(k);
+    return p.y + '年' + p.m + '月';
+  }
+
+  // 記録のある月だけを新しい順に返す（記録のない月は飛ばす）
+  function monthsWithRecords() {
+    const counts = {};
+    state.records.forEach((r) => {
+      const k = monthKeyOf(new Date(r.wake));
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    return Object.keys(counts)
+      .map((key) => ({ key: key, count: counts[key], y: parseMonthKey(key).y, m: parseMonthKey(key).m }))
+      .sort((a, b) => (a.key < b.key ? 1 : -1));
+  }
+
   function getRange(key) {
     const now = new Date();
-    if (key === 'thisMonth') {
-      const s = new Date(now.getFullYear(), now.getMonth(), 1);
-      const e = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      return { start: s, end: e, label: (now.getMonth() + 1) + '月' };
-    }
-    if (key === 'lastMonth') {
-      const s = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const e = new Date(now.getFullYear(), now.getMonth(), 1);
-      return { start: s, end: e, label: (s.getMonth() + 1) + '月' };
-    }
     if (key === 'all') {
       return { start: null, end: null, label: '全期間' };
+    }
+    if (key === 'month') {
+      const k = monthKey || monthKeyOf(now);
+      const p = parseMonthKey(k);
+      return {
+        start: new Date(p.y, p.m - 1, 1),
+        end: new Date(p.y, p.m, 1),
+        label: monthLabel(k)
+      };
     }
     const s = startOfDay(addDays(now, -29));
     const e = addDays(startOfDay(now), 1);
     return { start: s, end: e, label: '直近30日間' };
+  }
+
+  // 月別のとき、選べる月と現在の選択をナビに反映する
+  function renderMonthNav() {
+    el.monthNav.hidden = range !== 'month';
+    if (range !== 'month') return;
+
+    const months = monthsWithRecords();
+    if (!months.length) {
+      monthKey = monthKey || monthKeyOf(new Date());
+      el.monthSelect.innerHTML = '';
+      const o = document.createElement('option');
+      o.value = monthKey;
+      o.textContent = monthLabel(monthKey);
+      el.monthSelect.appendChild(o);
+      el.prevMonth.disabled = true;
+      el.nextMonth.disabled = true;
+      return;
+    }
+
+    if (!monthKey || !months.some((x) => x.key === monthKey)) monthKey = months[0].key;
+    el.monthSelect.innerHTML = '';
+    months.forEach((x) => {
+      const o = document.createElement('option');
+      o.value = x.key;
+      o.textContent = x.y + '年' + x.m + '月（' + x.count + '日）';
+      el.monthSelect.appendChild(o);
+    });
+    el.monthSelect.value = monthKey;
+
+    const idx = months.findIndex((x) => x.key === monthKey);
+    el.prevMonth.disabled = idx >= months.length - 1; // これより古い月がない
+    el.nextMonth.disabled = idx <= 0; // これより新しい月がない
   }
 
   function recordsIn(key) {
@@ -221,28 +283,24 @@
   }
 
   /* ---------------- render: chart ---------------- */
-  function renderChart() {
-    const list = recordsIn(range);
-    el.chart.innerHTML = '';
+  function chartEmpty() {
+    const empty = document.createElement('div');
+    empty.className = 'chart-empty';
+    empty.textContent = 'この期間の記録はありません';
+    el.chart.appendChild(empty);
+    el.chartCaption.textContent = '';
+  }
 
-    if (!list.length) {
-      const empty = document.createElement('div');
-      empty.className = 'chart-empty';
-      empty.textContent = 'まだ記録がありません';
-      el.chart.appendChild(empty);
-      el.chartCaption.textContent = '';
-      return;
-    }
+  // bars: [{ dur, label, title, today, empty }] を並べる
+  function buildChart(bars, caption, dense) {
+    const filled = bars.filter((b) => !b.empty);
+    if (!filled.length) { chartEmpty(); return; }
 
-    const recent = list.slice(-14);
-    const durations = recent.map((r) => new Date(r.wake) - new Date(r.bed));
-    const maxDur = Math.max.apply(null, durations.concat([9 * 3600000]));
-    const scale = maxDur;
-
-    el.chartCaption.textContent = recent.length >= 14 ? '直近14件' : recent.length + '件';
+    el.chartCaption.textContent = caption;
+    const scale = Math.max.apply(null, filled.map((b) => b.dur).concat([9 * 3600000]));
 
     const plot = document.createElement('div');
-    plot.className = 'chart-plot';
+    plot.className = 'chart-plot' + (dense ? ' dense' : '');
 
     const goal = document.createElement('div');
     goal.className = 'chart-goal';
@@ -252,28 +310,26 @@
     goal.appendChild(goalLabel);
     plot.appendChild(goal);
 
-    const todayStr = ymd(new Date());
-
-    recent.forEach((r) => {
+    bars.forEach((b) => {
       const col = document.createElement('div');
       col.className = 'bar-col';
-      const bar = document.createElement('div');
-      const dur = new Date(r.wake) - new Date(r.bed);
-      const pct = Math.max(3, Math.min(100, (dur / scale) * 100));
-      bar.className = 'bar';
-      if (ymd(new Date(r.wake)) === todayStr) bar.classList.add('today');
-      else if (dur < 6 * 3600000) bar.classList.add('low');
-      bar.style.height = pct + '%';
-      bar.title = fmtDur(dur);
-      col.appendChild(bar);
+      if (!b.empty) {
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        if (b.today) bar.classList.add('today');
+        else if (b.dur < 6 * 3600000) bar.classList.add('low');
+        bar.style.height = Math.max(3, Math.min(100, (b.dur / scale) * 100)) + '%';
+        bar.title = b.title || fmtDur(b.dur);
+        col.appendChild(bar);
+      }
       plot.appendChild(col);
     });
 
     const labels = document.createElement('div');
-    labels.className = 'chart-labels';
-    recent.forEach((r) => {
+    labels.className = 'chart-labels' + (dense ? ' dense' : '');
+    bars.forEach((b) => {
       const s = document.createElement('span');
-      s.textContent = String(new Date(r.wake).getDate());
+      s.textContent = b.label || '';
       labels.appendChild(s);
     });
 
@@ -281,20 +337,94 @@
     el.chart.appendChild(labels);
   }
 
+  function renderChart() {
+    el.chart.innerHTML = '';
+
+    // 全期間：月ごとの平均を並べる（記録のある月だけ）
+    if (range === 'all') {
+      const months = monthsWithRecords().slice().reverse(); // 古い→新しい
+      if (!months.length) { chartEmpty(); return; }
+      const bars = months.map((x, i) => {
+        const list = state.records.filter((r) => monthKeyOf(new Date(r.wake)) === x.key);
+        let total = 0;
+        list.forEach((r) => { total += new Date(r.wake) - new Date(r.bed); });
+        const dur = total / list.length;
+        return {
+          dur: dur,
+          label: (i === 0 || x.m === 1) ? String(x.y).slice(2) + '/' + x.m : String(x.m),
+          title: x.y + '年' + x.m + '月 平均 ' + fmtDur(dur)
+        };
+      });
+      buildChart(bars, '月別の平均 · ' + months.length + 'ヶ月', false);
+      return;
+    }
+
+    const list = recordsIn(range);
+    if (!list.length) { chartEmpty(); return; }
+    const todayStr = ymd(new Date());
+
+    // 月別：その月の1日〜末日を横軸に、記録のない日は空白
+    if (range === 'month') {
+      const p = parseMonthKey(monthKey);
+      const days = new Date(p.y, p.m, 0).getDate();
+      const byDay = {};
+      list.forEach((r) => { byDay[new Date(r.wake).getDate()] = r; });
+      const bars = [];
+      for (let d = 1; d <= days; d++) {
+        const lbl = (d === 1 || d % 5 === 0 || d === days) ? String(d) : '';
+        const r = byDay[d];
+        if (!r) { bars.push({ label: lbl, empty: true }); continue; }
+        const dur = new Date(r.wake) - new Date(r.bed);
+        bars.push({
+          dur: dur, label: lbl,
+          today: ymd(new Date(r.wake)) === todayStr,
+          title: d + '日 ' + fmtDur(dur)
+        });
+      }
+      buildChart(bars, monthLabel(monthKey) + ' · ' + list.length + '日', true);
+      return;
+    }
+
+    // 直近30日：日付の位置に合わせて並べる（記録のない日は空白）
+    const today = startOfDay(new Date());
+    const byDay = {};
+    list.forEach((r) => { byDay[ymd(new Date(r.wake))] = r; });
+    const bars = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = addDays(today, -i);
+      const key = ymd(d);
+      const lbl = (i === 0 || i % 5 === 0) ? String(d.getDate()) : '';
+      const r = byDay[key];
+      if (!r) { bars.push({ label: lbl, empty: true }); continue; }
+      const dur = new Date(r.wake) - new Date(r.bed);
+      bars.push({
+        dur: dur, label: lbl, today: key === todayStr,
+        title: (d.getMonth() + 1) + '/' + d.getDate() + ' ' + fmtDur(dur)
+      });
+    }
+    buildChart(bars, '直近30日 · ' + list.length + '件', true);
+  }
+
   /* ---------------- render: history ---------------- */
   function renderHistory() {
     const list = recordsIn(range).slice().reverse();
     el.historyList.innerHTML = '';
+    el.historyMore.innerHTML = '';
+    el.historyCaption.textContent = range === 'month'
+      ? monthLabel(monthKey)
+      : (range === 'all' ? '全期間' : '直近30日');
 
     if (!list.length) {
       const li = document.createElement('li');
       li.className = 'empty-state';
-      li.textContent = 'この期間の記録はまだありません。';
+      li.textContent = range === 'month' ? 'この月の記録はありません。' : 'この期間の記録はまだありません。';
       el.historyList.appendChild(li);
       return;
     }
 
-    list.forEach((r) => {
+    const shown = list.slice(0, historyLimit);
+
+    shown.forEach((r) => {
       const bed = new Date(r.bed);
       const wake = new Date(r.wake);
       const dur = wake - bed;
@@ -340,6 +470,18 @@
 
       el.historyList.appendChild(li);
     });
+
+    if (list.length > shown.length) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'load-more';
+      more.textContent = 'さらに表示（残り' + (list.length - shown.length) + '件）';
+      more.addEventListener('click', () => {
+        historyLimit += HISTORY_PAGE;
+        renderHistory();
+      });
+      el.historyMore.appendChild(more);
+    }
   }
 
   /* ---------------- render: main action ---------------- */
@@ -698,15 +840,36 @@
   document.querySelectorAll('.range-tab').forEach((btn) => {
     btn.addEventListener('click', function () {
       range = btn.dataset.range;
+      if (range === 'month') {
+        const months = monthsWithRecords();
+        if (months.length && !months.some((x) => x.key === monthKey)) monthKey = months[0].key;
+      }
+      historyLimit = HISTORY_PAGE;
       document.querySelectorAll('.range-tab').forEach((b) => {
         const on = b === btn;
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
-      renderSummary();
-      renderChart();
-      renderHistory();
+      renderAll();
     });
+  });
+
+  function stepMonth(dir) {
+    const months = monthsWithRecords();
+    const idx = months.findIndex((x) => x.key === monthKey);
+    const next = idx + dir;
+    if (idx < 0 || next < 0 || next >= months.length) return;
+    monthKey = months[next].key;
+    historyLimit = HISTORY_PAGE;
+    renderAll();
+  }
+
+  el.prevMonth.addEventListener('click', () => stepMonth(1));  // 左＝1つ古い月
+  el.nextMonth.addEventListener('click', () => stepMonth(-1)); // 右＝1つ新しい月
+  el.monthSelect.addEventListener('change', function () {
+    monthKey = el.monthSelect.value;
+    historyLimit = HISTORY_PAGE;
+    renderAll();
   });
 
   el.addBtn.addEventListener('click', () => openEdit(null));
@@ -745,6 +908,7 @@
 
   /* ---------------- loop ---------------- */
   function renderAll() {
+    renderMonthNav();
     renderSummary();
     renderChart();
     renderHistory();

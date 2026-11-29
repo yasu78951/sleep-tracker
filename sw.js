@@ -1,5 +1,5 @@
 /* 睡眠記録 Service Worker — オフラインでも起動できるようシェルをキャッシュ */
-const CACHE = 'sleep-tracker-v3';
+const CACHE = 'sleep-tracker-v4';
 const SHELL = [
   './',
   './index.html',
