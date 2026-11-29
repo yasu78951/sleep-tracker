@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>睡眠記録</title>
+<meta name="theme-color" content="#070b16">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="睡眠">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32x32.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<main class="app">
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-moon" aria-hidden="true">☾</span><span>睡眠記録</span></div>
+    <button id="settingsBtn" class="icon-btn" aria-label="設定">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3.2"></circle>
+        <path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77V9c.26.6.84.99 1.47.97H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5.97Z"></path>
+      </svg>
+    </button>
+  </header>
+
+  <section class="card summary" aria-label="睡眠の統計">
+    <div class="range-tabs" role="tablist" aria-label="集計期間">
+      <button class="range-tab active" data-range="30d" role="tab" aria-selected="true">直近30日</button>
+      <button class="range-tab" data-range="thisMonth" role="tab" aria-selected="false">今月</button>
+      <button class="range-tab" data-range="lastMonth" role="tab" aria-selected="false">先月</button>
+      <button class="range-tab" data-range="all" role="tab" aria-selected="false">全期間</button>
+    </div>
+
+    <div class="hero">
+      <div class="hero-item">
+        <div class="hero-label">平均睡眠時間</div>
+        <div class="hero-value" id="avgSleep">—</div>
+      </div>
+      <div class="hero-item">
+        <div class="hero-label">平均就寝時刻</div>
+        <div class="hero-value clock" id="avgBed">—</div>
+      </div>
+    </div>
+    <div class="avg-caption" id="avgCaption">直近30日間</div>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-value" id="avgWake">—</span>
+        <span class="stat-label">平均起床</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="daysCount">—</span>
+        <span class="stat-label">記録日数</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="longest">—</span>
+        <span class="stat-label">最長</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="action" aria-label="記録">
+    <div class="sleep-status" id="sleepStatus" hidden>
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span id="sleepStatusText"></span>
+    </div>
+
+    <button class="main-btn" id="mainBtn">
+      <span class="main-btn-icon" id="mainIcon" aria-hidden="true">🌙</span>
+      <span class="main-btn-text">
+        <span class="main-btn-title" id="mainTitle">今から寝る</span>
+        <span class="main-btn-sub" id="mainSub">就寝を記録</span>
+      </span>
+    </button>
+
+    <button class="sub-btn" id="wakeNowBtn" hidden>☀️ 起きた（起床を記録）</button>
+
+    <div class="under-links" id="underLinks" hidden>
+      <button id="fixBedBtn" class="link-btn">就寝時刻を修正</button>
+      <span class="sep" id="underSep" aria-hidden="true">·</span>
+      <button id="cancelSleepBtn" class="link-btn muted-link">記録を破棄</button>
+    </div>
+
+    <p class="last-hint" id="lastHint"></p>
+  </section>
+
+  <section class="card chart-card" aria-label="睡眠時間の推移">
+    <div class="card-head">
+      <h2>推移</h2>
+      <span class="muted small" id="chartCaption"></span>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section class="history" aria-label="履歴">
+    <div class="card-head">
+      <h2>履歴</h2>
+      <button id="addBtn" class="link-btn">＋ 手入力で追加</button>
+    </div>
+    <ul id="historyList" class="history-list"></ul>
+  </section>
+
+  <footer class="foot">データはこの端末の中だけに保存されます</footer>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite">
+  <span id="toastMsg"></span>
+  <button id="toastAction" class="toast-action" hidden></button>
+</div>
+
+<!-- 記録の編集 -->
+<div class="sheet-backdrop" id="editBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h3 id="editTitle">記録を編集</h3>
+    <label class="field">日付（起床日）
+      <input type="date" id="editDate">
+    </label>
+    <div class="time-row">
+      <label class="field">就寝時刻
+        <input type="time" id="editBed">
+      </label>
+      <label class="field">起床時刻
+        <input type="time" id="editWake">
+      </label>
+    </div>
+    <p class="sheet-note" id="editNote"></p>
+    <div class="sheet-actions">
+      <button id="editSave" class="primary-btn">保存</button>
+      <button id="editCancel" class="secondary-btn">閉じる</button>
+    </div>
+    <button id="editDelete" class="danger-btn" hidden>この記録を削除</button>
+  </div>
+</div>
+
+<!-- 就寝時刻の修正 -->
+<div class="sheet-backdrop" id="bedBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bedTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h3 id="bedTitle">就寝時刻を修正</h3>
+    <label class="field">就寝時刻
+      <input type="time" id="bedFixTime">
+    </label>
+    <p class="sheet-note" id="bedFixNote"></p>
+    <div class="sheet-actions">
+      <button id="bedFixSave" class="primary-btn">保存</button>
+      <button id="bedFixCancel" class="secondary-btn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="sheet-backdrop" id="settingsBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h3 id="settingsTitle">設定</h3>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-title">バックアップ（JSON書き出し）</div>
+        <div class="setting-desc">全記録をファイルに保存します</div>
+      </div>
+      <button id="exportBtn" class="secondary-btn small">書き出す</button>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-title">バックアップから読み込む</div>
+        <div class="setting-desc">今の記録に追加します（重複は除く）</div>
+      </div>
+      <button id="importBtn" class="secondary-btn small">読み込む</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+
+    <div class="setting-row column">
+      <div class="setting-title">ホーム画面に追加（iPhone）</div>
+      <p class="setting-desc">
+        Safariでこのページを開き、画面下の<strong>共有ボタン</strong>（□↑）→<strong>「ホーム画面に追加」</strong>を押すと、
+        アプリのように全画面で使えます。
+      </p>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-title">保存データ</div>
+        <div class="setting-desc" id="dataInfo">—</div>
+      </div>
+      <button id="wipeBtn" class="danger-ghost">全削除</button>
+    </div>
+
+    <div class="sheet-actions">
+      <button id="settingsClose" class="secondary-btn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>
