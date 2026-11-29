@@ -14,7 +14,15 @@ const SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      // ブラウザのHTTPキャッシュに古いファイルが残っていても、更新時は必ず取り直す
+      .then((cache) => Promise.all(SHELL.map((url) =>
+        fetch(new Request(url, { cache: 'reload' })).then((res) => {
+          if (!res || !res.ok) throw new Error('取得に失敗: ' + url);
+          return cache.put(url, res);
+        })
+      )))
+      .then(() => self.skipWaiting())
   );
 });
 
