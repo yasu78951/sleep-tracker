@@ -19,6 +19,8 @@
   <button id="up">pointerup を送る（離す）</button>
   <button id="s1">1x</button>
   <button id="s2">2x</button>
+  <button id="w390">幅390</button>
+  <button id="w320">幅320</button>
   <pre id="log">ready</pre>
 </div>
 <script>
@@ -49,6 +51,8 @@
     var tip = doc.getElementById('chartTip');
     log.textContent = 'released: hidden=' + tip.hidden + '\n' + tip.textContent;
   };
+  document.getElementById('w390').onclick = function () { f.style.width = '390px'; log.textContent = 'width 390'; };
+  document.getElementById('w320').onclick = function () { f.style.width = '320px'; log.textContent = 'width 320'; };
   document.getElementById('s1').onclick = function () { f.style.transform = 'scale(1)'; };
   document.getElementById('s2').onclick = function () { f.style.transform = 'scale(2)'; };
 </script>
