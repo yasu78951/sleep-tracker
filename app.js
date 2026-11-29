@@ -16,6 +16,7 @@
   let tickTimer = null;
   let wipeArmed = false;
   let wipeArmTimer = null;
+  let lastDay = '';
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -366,12 +367,11 @@
         : null;
       if (latest) {
         const bed = new Date(latest.bed), wake = new Date(latest.wake);
-        const sameYear = wake.getFullYear() === new Date().getFullYear();
         const dateStr = (wake.getMonth() + 1) + '/' + wake.getDate();
         el.lastHint.textContent = '前回: ' + dateStr + ' ' + hhmm(bed) + ' → ' + hhmm(wake) +
-          '（' + fmtDur(wake - bed) + '）' + (sameYear ? '' : '');
+          '（' + fmtDur(wake - bed) + '）';
       } else {
-        el.lastHint.textContent = '';
+        el.lastHint.textContent = '就寝時と起床時にボタンを押すだけ';
       }
       return;
     }
@@ -410,7 +410,7 @@
     state.session = { bed: new Date().toISOString() };
     save();
     renderAction();
-    toast('おやすみなさい 🌙 就寝を記録しました');
+    toast('🌙 就寝を記録しました');
   }
 
   function cancelSleep() {
@@ -431,12 +431,17 @@
     const bed = new Date(state.session.bed);
     const wake = new Date();
     const dur = wake - bed;
+    if (dur > 24 * 3600 * 1000) {
+      toast('24時間以上経過しています。先に就寝時刻を修正してください');
+      openBedFix();
+      return;
+    }
     const rec = { id: uid(), bed: bed.toISOString(), wake: wake.toISOString() };
     state.records.push(rec);
     state.session = null;
     save();
     renderAll();
-    toast('おはようございます ☀️ 睡眠時間 ' + fmtDur(dur));
+    toast('☀️ おはようございます · ' + fmtDur(dur));
   }
 
   function discardSleep() {
@@ -722,7 +727,11 @@
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) renderAll();
+    if (!document.hidden) { renderAll(); lastDay = ymd(new Date()); }
+  });
+  window.addEventListener('focus', function () {
+    renderAll();
+    lastDay = ymd(new Date());
   });
 
   /* ---------------- loop ---------------- */
@@ -734,12 +743,17 @@
   }
 
   function tick() {
-    if (!state.session) return;
+    if (!state.session) {
+      const today = ymd(new Date());
+      if (today !== lastDay) { lastDay = today; renderAll(); }
+      return;
+    }
     renderAction();
   }
 
   /* ---------------- init ---------------- */
   load();
+  lastDay = ymd(new Date());
   renderAll();
   tickTimer = setInterval(tick, 1000);
 

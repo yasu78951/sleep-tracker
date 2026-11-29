@@ -13,6 +13,8 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -365,7 +367,7 @@ body {
   margin-top: 13px;
   font-size: 12px;
 }
-.under-links[hidden] { display: none; }
+
 .under-links .sep { color: #3c4460; }
 
 .link-btn {
